@@ -1,6 +1,7 @@
 // HeadlessSim: UGUI, EventSystem and TextMeshPro as data (no rendering, no layout beyond RectTransform anchors).
 // Not part of the Unity project.
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
@@ -511,6 +512,9 @@ namespace TMPro
         public FontStyles fontStyle;
         public FontWeight fontWeight = FontWeight.Regular;
         public TextWrappingModes textWrappingMode = TextWrappingModes.Normal;
+        // The simulator lays nothing out: truncation is judged with preferredWidth / preferredHeight instead.
+        public bool isTextTruncated => false;
+        public bool isTextOverflowing => false;
         public TextOverflowModes overflowMode;
         public bool richText = true;
         public float characterSpacing, wordSpacing, lineSpacing, paragraphSpacing;
@@ -541,8 +545,10 @@ namespace TMPro
             }
         }
         public TMP_TextInfo textInfo => new TMP_TextInfo { characterCount = m_text.Length, lineCount = m_text.Split('\n').Length };
-        public float preferredWidth => m_text.Length * fontSize * 0.5f;
-        public float preferredHeight => fontSize * 1.2f * m_text.Split('\n').Length;
+        // Measured with LiberationSans / Arial advance widths (see Harness/BoardPreview.cs, TextMetrics):
+        // the width of the unwrapped text, and the height once wrapped in the current rectangle.
+        public float preferredWidth => HeadlessSim.TextMetrics.StripTags(m_text).Split('\n').Max(line => HeadlessSim.TextMetrics.Width(line, fontSize, (fontStyle & FontStyles.Bold) != 0, characterSpacing));
+        public float preferredHeight => HeadlessSim.TextMetrics.InkSize(this, transform is RectTransform r ? r.rect.width : float.MaxValue).y;
         public Bounds bounds => new Bounds(Vector3.zero, new Vector3(preferredWidth, preferredHeight, 0f));
         public bool havePropertiesChanged { get; set; }
 

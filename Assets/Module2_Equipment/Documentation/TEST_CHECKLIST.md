@@ -134,3 +134,18 @@ name starts with `LabScene_` need the generated scene (run *Build Lab Scene* fir
 | B8 | RETURN TO STARTING POSITION | it drives back to the charging dock | same |
 | B9 | Stand on a stop point and send the robot there | it parks next to you (`Arrived next to ...`) | `Robot_AimsForTheNearestReachablePointWhenTheStopIsOccupied` |
 | B10 | Every screen | has a Graphic Raycaster and a Tracked Device Graphic Raycaster | `LabScene_ScreensAcceptBothMouseAndControllerRays` |
+
+## Laboratory information board (tableau d'affichage)
+
+Details in `INFORMATION_BOARD.md`. Automated: `Tests/Runtime/Module2InformationBoardTests.cs`.
+
+| # | Check | Expected | Automated test |
+|---|---|---|---|
+| I1 | Stand at the start position and look at the wall above the bench | A 2.20 m x 1.00 m board in a dark blue frame with a light bar, facing you; white cards on light grey, dark blue header | `LabScene_InformationBoardIsOrganizedAndReadable` |
+| I2 | Read the header | "VR Science Lab", module line, welcome message, BEGIN SESSION | same |
+| I3 | Read the five cards without stepping forward | SAFETY RULES, EQUIPMENT, CURRENT STATUS, HOW TO USE THE EQUIPMENT, IMPORTANT NOTICES; every line readable, nothing cut or overlapping | same (asks TextMeshPro for the real size of every text) |
+| I4 | Switch the heater on (F3), start the timer (F6) | CURRENT STATUS shows `HEATING` with the temperature and an amber dot, `RUNNING` with the time and a cyan dot | `LabStatusPanel_FollowsTheEquipment`, `LabScene_InformationBoardIsOrganizedAndReadable` |
+| I5 | Open the cabinet (C), send the robot (7) | Cabinet line `OPEN  23 / 23`, robot line `MOVING` then `ARRIVED` | manual |
+| I6 | Press BEGIN SESSION (ray + Trigger, click, or Enter) | Measurement summary: four live tiles, table, action buttons | same |
+| I7 | RECORD MEASUREMENT eight times | Eight table rows, all inside the card | same |
+| I8 | Press INFORMATION | Back to the information view | same |

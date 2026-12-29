@@ -8,10 +8,12 @@ a complete laboratory room with working instruments (digital scale, combined hea
 with a hot plate and a timer, thermometer), a storage cabinet with hinged doors and grabbable
 glassware, a sample system (create / select / move / scale / remove), an autonomous laboratory
 assistant robot on a NavMesh, a scientist avatar for the VR user and three world-space screens
-(welcome + measurement summary, sample management, robot control).
+(laboratory information board with the measurement summary, sample management, robot control).
 
 * **Evaluation checklist (requirement → implementation → how to demonstrate):**
   [`Assets/Module2_Equipment/Documentation/TECHNICAL_VALIDATION.md`](Assets/Module2_Equipment/Documentation/TECHNICAL_VALIDATION.md)
+* Laboratory information board:
+  [`Assets/Module2_Equipment/Documentation/INFORMATION_BOARD.md`](Assets/Module2_Equipment/Documentation/INFORMATION_BOARD.md)
 * Heating station, storage cabinet, robot control screen:
   [`Assets/Module2_Equipment/Documentation/STATION_CABINET_ROBOT.md`](Assets/Module2_Equipment/Documentation/STATION_CABINET_ROBOT.md)
 * Instruments in depth: [`Assets/Module2_Equipment/Documentation/README.md`](Assets/Module2_Equipment/Documentation/README.md)

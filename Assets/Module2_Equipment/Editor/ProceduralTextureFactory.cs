@@ -6,8 +6,8 @@ namespace VRScienceLab.Module2.EditorTools
 {
     /// <summary>
     /// Draws the few textures the laboratory needs (floor and ceiling tiles, brushed metal,
-    /// window sky, safety signs and the scientific wall diagrams) and saves them as PNG assets,
-    /// so the project does not depend on any downloaded texture.
+    /// window sky, safety signs, the scientific wall diagrams and the pictograms of the information
+    /// board) and saves them as PNG assets, so the project does not depend on any downloaded texture.
     /// </summary>
     public static class ProceduralTextureFactory
     {
@@ -260,6 +260,145 @@ namespace VRScienceLab.Module2.EditorTools
             return Save("Diagram_HeatingCurve", canvas, false);
         }
 
+        // ------------------------------------------------------------------
+        // Information board pictograms
+        // ------------------------------------------------------------------
+
+        /// <summary>Pictograms drawn for the laboratory information board.</summary>
+        public enum BoardIconKind
+        {
+            Emblem,
+            Safety,
+            Equipment,
+            Instructions,
+            Status,
+            Notices,
+            Measurements,
+            Scale,
+            Heating,
+            Thermometer,
+            Cabinet,
+        }
+
+        /// <summary>
+        /// Section pictogram: a rounded tile in <paramref name="tile"/> on <paramref name="background"/>
+        /// (the colour of the surface it is placed on), drawn in <paramref name="ink"/> with details
+        /// in <paramref name="accent"/>. 128 x 128 px, shown at about 60 mm on the board.
+        /// </summary>
+        public static Texture2D BoardIcon(BoardIconKind kind, Color background, Color tile, Color ink, Color accent)
+        {
+            const int size = 128;
+            var canvas = new Canvas(size, size, background);
+            canvas.RoundedRect(4, 4, size - 8, size - 8, 26, tile);
+            var c = new Vector2(64f, 64f);
+
+            switch (kind)
+            {
+                case BoardIconKind.Emblem:
+                    // Atom: three orbits around a nucleus.
+                    for (int i = 0; i < 3; i++) canvas.Ellipse(c, 44f, 17f, i * 60f, 2.4f, ink);
+                    canvas.Disc(c, 9.5f, accent);
+                    break;
+
+                case BoardIconKind.Safety:
+                    // Shield with a check mark.
+                    canvas.RoundedRect(34, 62, 60, 40, 8, ink);
+                    canvas.Triangle(new Vector2(34f, 70f), new Vector2(94f, 70f), new Vector2(64f, 22f), ink);
+                    canvas.Line(new Vector2(49f, 66f), new Vector2(60f, 53f), 4.5f, tile);
+                    canvas.Line(new Vector2(60f, 53f), new Vector2(80f, 82f), 4.5f, tile);
+                    break;
+
+                case BoardIconKind.Equipment:
+                    // Erlenmeyer flask with liquid.
+                    canvas.FillRect(55, 76, 18, 26, ink);
+                    canvas.Line(new Vector2(49f, 102f), new Vector2(79f, 102f), 3.5f, ink);
+                    canvas.Triangle(new Vector2(55f, 78f), new Vector2(73f, 78f), new Vector2(100f, 28f), ink);
+                    canvas.Triangle(new Vector2(55f, 78f), new Vector2(100f, 28f), new Vector2(28f, 28f), ink);
+                    canvas.Triangle(new Vector2(44f, 48f), new Vector2(84f, 48f), new Vector2(92f, 33f), accent);
+                    canvas.Triangle(new Vector2(44f, 48f), new Vector2(92f, 33f), new Vector2(36f, 33f), accent);
+                    break;
+
+                case BoardIconKind.Instructions:
+                    // Numbered list: three bullets with their lines.
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float y = 90f - i * 26f;
+                        canvas.Disc(new Vector2(38f, y), 6.5f, accent);
+                        canvas.Line(new Vector2(54f, y), new Vector2(96f, y), 4.2f, ink);
+                    }
+
+                    break;
+
+                case BoardIconKind.Status:
+                    // Activity trace.
+                    Vector2[] trace =
+                    {
+                        new Vector2(22f, 60f), new Vector2(44f, 60f), new Vector2(55f, 88f), new Vector2(70f, 34f),
+                        new Vector2(81f, 60f), new Vector2(106f, 60f),
+                    };
+                    for (int i = 0; i < trace.Length - 1; i++) canvas.Line(trace[i], trace[i + 1], 4.2f, i == 2 || i == 1 || i == 3 ? accent : ink);
+                    break;
+
+                case BoardIconKind.Notices:
+                    // Attention triangle.
+                    canvas.Triangle(new Vector2(64f, 104f), new Vector2(24f, 30f), new Vector2(104f, 30f), ink);
+                    canvas.Line(new Vector2(64f, 82f), new Vector2(64f, 56f), 5f, tile);
+                    canvas.Disc(new Vector2(64f, 42f), 5.5f, tile);
+                    break;
+
+                case BoardIconKind.Measurements:
+                    // Bar chart on a base line.
+                    canvas.Line(new Vector2(26f, 30f), new Vector2(102f, 30f), 3.2f, ink);
+                    canvas.FillRect(34, 34, 14, 28, ink);
+                    canvas.FillRect(57, 34, 14, 60, accent);
+                    canvas.FillRect(80, 34, 14, 44, ink);
+                    break;
+
+                case BoardIconKind.Scale:
+                    canvas.RoundedRect(26, 28, 76, 20, 6, ink);
+                    canvas.FillRect(52, 34, 24, 8, accent);
+                    canvas.Line(new Vector2(64f, 48f), new Vector2(64f, 70f), 4.5f, ink);
+                    canvas.Line(new Vector2(28f, 76f), new Vector2(100f, 76f), 5f, ink);
+                    canvas.RoundedRect(46, 82, 36, 20, 5, accent);
+                    break;
+
+                case BoardIconKind.Heating:
+                    canvas.RoundedRect(30, 24, 68, 18, 5, ink);
+                    canvas.Line(new Vector2(24f, 48f), new Vector2(104f, 48f), 5f, ink);
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float x = 42f + i * 22f;
+                        canvas.Line(new Vector2(x, 60f), new Vector2(x + 7f, 72f), 3.2f, accent);
+                        canvas.Line(new Vector2(x + 7f, 72f), new Vector2(x - 3f, 86f), 3.2f, accent);
+                        canvas.Line(new Vector2(x - 3f, 86f), new Vector2(x + 4f, 100f), 3.2f, accent);
+                    }
+
+                    break;
+
+                case BoardIconKind.Thermometer:
+                    canvas.Line(new Vector2(64f, 44f), new Vector2(64f, 100f), 9f, ink);
+                    canvas.Disc(new Vector2(64f, 36f), 18f, ink);
+                    canvas.Line(new Vector2(64f, 44f), new Vector2(64f, 98f), 4.5f, tile);
+                    canvas.Disc(new Vector2(64f, 36f), 11f, accent);
+                    canvas.Line(new Vector2(64f, 36f), new Vector2(64f, 76f), 4.5f, accent);
+                    break;
+
+                case BoardIconKind.Cabinet:
+                    canvas.RoundedRect(30, 20, 68, 88, 7, ink);
+                    canvas.FillRect(36, 26, 26, 76, tile);
+                    canvas.FillRect(66, 26, 26, 76, tile);
+                    canvas.Line(new Vector2(57f, 58f), new Vector2(57f, 72f), 2.6f, accent);
+                    canvas.Line(new Vector2(71f, 58f), new Vector2(71f, 72f), 2.6f, accent);
+                    canvas.Line(new Vector2(38f, 44f), new Vector2(60f, 44f), 1.8f, ink);
+                    canvas.Line(new Vector2(68f, 44f), new Vector2(90f, 44f), 1.8f, ink);
+                    canvas.Line(new Vector2(38f, 84f), new Vector2(60f, 84f), 1.8f, ink);
+                    canvas.Line(new Vector2(68f, 84f), new Vector2(90f, 84f), 1.8f, ink);
+                    break;
+            }
+
+            return Save("Board_Icon_" + kind, canvas, false);
+        }
+
         private static Vector2 Polar(float radius, float degrees)
         {
             float radians = degrees * Mathf.Deg2Rad;
@@ -333,6 +472,36 @@ namespace VRScienceLab.Module2.EditorTools
                 for (int j = y; j < y + height; j++)
                 {
                     for (int i = x; i < x + width; i++) Set(i, j, color);
+                }
+            }
+
+            /// <summary>Filled rectangle with rounded corners.</summary>
+            public void RoundedRect(int x, int y, int width, int height, int radius, Color color)
+            {
+                radius = Mathf.Min(radius, Mathf.Min(width, height) / 2);
+                FillRect(x + radius, y, width - 2 * radius, height, color);
+                FillRect(x, y + radius, radius, height - 2 * radius, color);
+                FillRect(x + width - radius, y + radius, radius, height - 2 * radius, color);
+                Disc(new Vector2(x + radius, y + radius), radius, color);
+                Disc(new Vector2(x + width - radius, y + radius), radius, color);
+                Disc(new Vector2(x + radius, y + height - radius), radius, color);
+                Disc(new Vector2(x + width - radius, y + height - radius), radius, color);
+            }
+
+            /// <summary>Outline of an ellipse turned by <paramref name="degrees"/> around its centre.</summary>
+            public void Ellipse(Vector2 center, float radiusX, float radiusY, float degrees, float halfWidth, Color color)
+            {
+                const int steps = 48;
+                float turn = degrees * Mathf.Deg2Rad;
+                float cos = Mathf.Cos(turn), sin = Mathf.Sin(turn);
+                Vector2 previous = Vector2.zero;
+                for (int i = 0; i <= steps; i++)
+                {
+                    float angle = i * 2f * Mathf.PI / steps;
+                    float px = Mathf.Cos(angle) * radiusX, py = Mathf.Sin(angle) * radiusY;
+                    var point = new Vector2(center.x + px * cos - py * sin, center.y + px * sin + py * cos);
+                    if (i > 0) Line(previous, point, halfWidth, color);
+                    previous = point;
                 }
             }
 

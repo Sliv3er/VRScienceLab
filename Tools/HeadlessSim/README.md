@@ -43,7 +43,9 @@ builder writes land in `out/project/Assets/...`, never in the repository.
 4. **Project checks**: `Harness/ProjectChecks.cs` holds the checks of the combined heating
    station, the storage cabinet and the robot control screen (Inspector references, button
    wiring, shelf fit, door sweep, grab / release / socket flows, NavMesh reachability, every
-   robot screen button). Add more with `ctx.Check(condition, "message")`; the scene is still running.
+   robot screen button). `Harness/BoardChecks.cs` checks the information board (geometry, sections,
+   text size, fit, overlap, contrast) and writes `out/preview/information-board.html`, a browser
+   rendering of the board's layout. Add more with `ctx.Check(condition, "message")`; the scene is still running.
 5. **PlayMode tests**: every `[Test]` / `[UnityTest]` of the project, each in a fresh world.
    Tests that load the lab scene use the scene saved in step 1.
 

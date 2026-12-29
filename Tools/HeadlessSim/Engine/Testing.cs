@@ -164,6 +164,7 @@ namespace NUnit.Framework
         }
         public static void DoesNotContain(string expected, string actual) { if (actual != null && actual.Contains(expected)) throw new AssertionException($"Expected: String not containing \"{expected}\"  But was: \"{actual}\""); }
         public static void StartsWith(string expected, string actual) { if (actual == null || !actual.StartsWith(expected)) throw new AssertionException($"Expected: String starting with \"{expected}\"  But was: \"{actual}\""); }
+        public static void StartsWith(string expected, string actual, string message) { if (actual == null || !actual.StartsWith(expected)) throw new AssertionException((message ?? "") + $" Expected: String starting with \"{expected}\"  But was: \"{actual}\""); }
         public static void EndsWith(string expected, string actual) { if (actual == null || !actual.EndsWith(expected)) throw new AssertionException($"Expected: String ending with \"{expected}\"  But was: \"{actual}\""); }
         public static void AreEqualIgnoringCase(string expected, string actual) { if (!string.Equals(expected, actual, StringComparison.OrdinalIgnoreCase)) throw new AssertionException($"Expected: \"{expected}\" (ignoring case)  But was: \"{actual}\""); }
     }

@@ -8,8 +8,9 @@ using UnityEngine.XR.Interaction.Toolkit.UI;
 
 namespace VRScienceLab.Module2.EditorTools
 {
-    // World-space interfaces: three monitors around the main workbench.
-    //   centre : welcome screen, then the measurement summary and the reset controls
+    // World-space interfaces: the information board and two consoles around the main workbench.
+    //   centre : laboratory information board (see Module2SceneBuilder.InformationBoard.cs),
+    //            which also shows the measurement summary and the reset controls
     //   left   : sample management (create / select / remove / move / scale)
     //   right  : laboratory assistant robot and "find in lab"
     // One canvas unit is one millimetre on the 1000-px-per-metre monitors, so font sizes read as
@@ -50,8 +51,7 @@ namespace VRScienceLab.Module2.EditorTools
 
             Transform root = new GameObject("Interface").transform;
 
-            RectTransform center = CreateMonitor(context.Palette, root, "Main Display", new Vector3(0f, 1.9f, 1.12f), 0f, -6f, new Vector2(1500f, 840f), 0.9f, false);
-            BuildMainDisplay(context, center);
+            BuildInformationBoard(context, root);
 
             RectTransform left = CreateMonitor(context.Palette, root, "Sample Console", new Vector3(-2.35f, 1.5f, 0.3f), -66f, 0f, new Vector2(1000f, 750f), 1f, true);
             BuildSampleConsole(context, left);
@@ -113,8 +113,19 @@ namespace VRScienceLab.Module2.EditorTools
                 Box("Wall Plate", root.transform, new Vector3(0f, 0f, 0.128f), new Vector3(0.3f, 0.3f, 0.012f), palette.BrushedSteel, false);
             }
 
+            RectTransform rect = CreateScreenCanvas(root.transform, pixels, scale, UiBackground);
+            UiImage("Top Accent", rect, 0f, 0f, pixels.x, 8f, UiAccent, false);
+            return rect;
+        }
+
+        /// <summary>
+        /// World-space canvas of a screen, centred on <paramref name="root"/>: canvas, scaler, both
+        /// raycasters, event camera and a background image that stops the controller rays.
+        /// </summary>
+        private static RectTransform CreateScreenCanvas(Transform root, Vector2 pixels, float scale, Color backgroundColor)
+        {
             var canvasObject = new GameObject("Canvas", typeof(RectTransform));
-            canvasObject.transform.SetParent(root.transform, false);
+            canvasObject.transform.SetParent(root, false);
             var rect = (RectTransform)canvasObject.transform;
             rect.sizeDelta = pixels;
             rect.localScale = Vector3.one * scale;
@@ -138,10 +149,8 @@ namespace VRScienceLab.Module2.EditorTools
             canvas.worldCamera = uiEventCamera;
 
             Image background = canvasObject.AddComponent<Image>();
-            background.color = UiBackground;
+            background.color = backgroundColor;
             background.raycastTarget = true;
-
-            UiImage("Top Accent", rect, 0f, 0f, pixels.x, 8f, UiAccent, false);
             return rect;
         }
 
@@ -255,87 +264,6 @@ namespace VRScienceLab.Module2.EditorTools
         private static void OnClick(Button button, UnityAction<int> action, int argument)
         {
             UnityEventTools.AddIntPersistentListener(button.onClick, action, argument);
-        }
-
-        // ------------------------------------------------------------------
-        // Centre monitor: welcome screen and measurement summary
-        // ------------------------------------------------------------------
-
-        private static void BuildMainDisplay(BuildContext context, RectTransform canvas)
-        {
-            var welcomePanel = canvas.gameObject.AddComponent<WelcomePanel>();
-            context.WelcomePanel = welcomePanel;
-
-            // ---- Welcome view ----
-            RectTransform welcome = UiRect("Welcome View", canvas, 0f, 0f, 1500f, 840f);
-            UiText("Kicker", welcome, 80f, 62f, 900f, 40f, "VR SCIENCE LAB", 30f, UiAccent, FontStyles.Bold).characterSpacing = 14f;
-            UiText("Title", welcome, 80f, 108f, 1340f, 100f, "Scientific Equipment and Its Behavior", 76f, UiTextColor, FontStyles.Bold);
-            UiText("Subtitle", welcome, 80f, 218f, 1340f, 44f, "Module 2   |   Measurement training session", 32f, UiMuted);
-
-            string[] names = { "Digital scale", "Heating station", "Thermometer", "Storage cabinet" };
-            string[] details = { "Mass of a sample, with tare", "Hot plate up to 300 °C with a built-in timer", "Sample temperature by probe", "Glassware to take out and put back" };
-            for (int i = 0; i < 4; i++)
-            {
-                Image card = UiImage("Instrument Card " + (i + 1), welcome, 80f + i * 340f, 300f, 320f, 190f, UiCard);
-                UiText("Number", card.transform, 24f, 20f, 100f, 30f, "0" + (i + 1), 24f, UiAccent, FontStyles.Bold);
-                UiText("Name", card.transform, 24f, 58f, 280f, 48f, names[i], 37f, UiTextColor, FontStyles.Bold);
-                UiText("Detail", card.transform, 24f, 112f, 280f, 70f, details[i], 24f, UiMuted);
-            }
-
-            UiText("How A", welcome, 80f, 528f, 1340f, 38f, "Ray + Grip presses the instrument buttons, opens the cabinet doors and grabs objects.  Ray + Trigger operates the screens.", 27f, UiTextColor);
-            UiText("How B", welcome, 80f, 572f, 1340f, 38f, "The side screens create samples and send the laboratory assistant robot to a station.", 27f, UiMuted);
-
-            Button begin = UiButton("Begin Button", welcome, 80f, 660f, 440f, 110f, "BEGIN SESSION", UiButtonPrimary, 40f);
-            OnClick(begin, welcomePanel.BeginSession);
-            UiText("Keyboard Note", welcome, 560f, 690f, 860f, 60f, "Without a headset: Enter begins, F1 - F10 operate the instruments, Home resets the laboratory.", 22f, UiMuted);
-
-            // ---- Session view ----
-            RectTransform session = UiRect("Session View", canvas, 0f, 0f, 1500f, 840f);
-            UiText("Header", session, 60f, 36f, 900f, 56f, "MEASUREMENT SUMMARY", 44f, UiTextColor, FontStyles.Bold);
-            Button home = UiButton("Home Button", session, 1280f, 34f, 160f, 62f, "HOME", UiButtonColor, 26f);
-            OnClick(home, welcomePanel.ShowWelcome);
-
-            TextMeshProUGUI scaleValue = UiTile(session, 60f, 116f, 330f, 132f, "DIGITAL SCALE", "OFF");
-            TextMeshProUGUI plateValue = UiTile(session, 410f, 116f, 330f, 132f, "HEATING STATION", "20.0 °C");
-            TextMeshProUGUI timeValue = UiTile(session, 760f, 116f, 330f, 132f, "STATION TIMER", "00:00.00");
-            TextMeshProUGUI thermoValue = UiTile(session, 1110f, 116f, 330f, 132f, "THERMOMETER", "OFF");
-
-            UiText("Table Header", session, 60f, 276f, 1380f, 32f,
-                "#<pos=8%>SAMPLE<pos=40%>MASS<pos=58%>SAMPLE TEMP<pos=74%>PLATE TEMP<pos=89%>TIME", 22f, UiMuted, FontStyles.Bold);
-            UiImage("Table Rule", session, 60f, 312f, 1380f, 2f, UiCard, false);
-            TextMeshProUGUI table = UiText("Table", session, 60f, 324f, 1380f, 300f, "", 28f, UiTextColor);
-            table.lineSpacing = 12f;
-            table.textWrappingMode = TextWrappingModes.NoWrap;
-
-            TextMeshProUGUI statistics = UiText("Statistics", session, 60f, 636f, 1380f, 36f, "Entries 0 / 8", 26f, UiAccent, FontStyles.Bold);
-            TextMeshProUGUI collisions = UiText("Collisions", session, 60f, 676f, 1380f, 34f, "Collisions 0     Drop or place an object to see the last impact", 23f, UiMuted);
-
-            Button record = UiButton("Record Button", session, 60f, 730f, 340f, 80f, "RECORD MEASUREMENT", UiButtonPrimary);
-            Button clear = UiButton("Clear Button", session, 420f, 730f, 240f, 80f, "CLEAR LOG", UiButtonColor);
-            Button resetInstruments = UiButton("Reset Instruments Button", session, 680f, 730f, 340f, 80f, "RESET INSTRUMENTS", UiButtonColor);
-            Button resetLab = UiButton("Reset Lab Button", session, 1040f, 730f, 400f, 80f, "RESET LABORATORY", UiButtonDanger);
-            OnClick(record, context.MeasurementLog.RecordMeasurement);
-            OnClick(clear, context.MeasurementLog.Clear);
-            OnClick(resetInstruments, context.ResetController.ResetInstruments);
-            OnClick(resetLab, context.ResetController.ResetLab);
-
-            var summary = session.gameObject.AddComponent<MeasurementSummaryPanel>();
-            SetReference(summary, "log", context.MeasurementLog);
-            SetReference(summary, "digitalScale", context.Scale);
-            SetReference(summary, "hotPlate", context.HotPlate);
-            SetReference(summary, "stopwatch", context.Stopwatch);
-            SetReference(summary, "thermometer", context.Thermometer);
-            SetReference(summary, "scaleText", scaleValue);
-            SetReference(summary, "hotPlateText", plateValue);
-            SetReference(summary, "stopwatchText", timeValue);
-            SetReference(summary, "thermometerText", thermoValue);
-            SetReference(summary, "tableText", table);
-            SetReference(summary, "statisticsText", statistics);
-            SetReference(summary, "collisionText", collisions);
-
-            SetReference(welcomePanel, "welcomeView", welcome.gameObject);
-            SetReference(welcomePanel, "sessionView", session.gameObject);
-            session.gameObject.SetActive(false);
         }
 
         // ------------------------------------------------------------------

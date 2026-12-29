@@ -22,6 +22,9 @@ and every scientific behavior is a simple documented model (see section 10).
 > with grabbable glassware, and the robot control screen was repaired. See
 > [`STATION_CABINET_ROBOT.md`](STATION_CABINET_ROBOT.md). The `HotPlate` and `StopwatchTimer`
 > scripts described below are unchanged; only their housing is shared.
+>
+> **Information board.** The wall display above the workbench is now a sectioned laboratory
+> information board designed for reading in VR. See [`INFORMATION_BOARD.md`](INFORMATION_BOARD.md).
 
 Contents
 

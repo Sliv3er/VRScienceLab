@@ -118,8 +118,9 @@ namespace UnityEngine
         public void Apply() { }
         public void Apply(bool updateMipmaps) { }
         public void Apply(bool updateMipmaps, bool makeNoLongerReadable) { }
-        // In Unity this is the ImageConversion extension method; the simulator returns a small marker payload.
-        public byte[] EncodeToPNG() => new byte[] { 0x89, 0x50, 0x4E, 0x47 };
+        // In Unity this is the ImageConversion extension method. The simulator writes a real PNG, so the
+        // textures the project generates can be looked at (and used by the HTML board preview).
+        public byte[] EncodeToPNG() => HeadlessSim.PngWriter.Encode(width, height, pixels);
         public byte[] EncodeToJPG() => new byte[] { 0xFF, 0xD8 };
         public bool LoadImage(byte[] data) => true;
         public bool Reinitialize(int w, int h) { width = w; height = h; pixels = new Color[w * h]; return true; }
@@ -749,5 +750,119 @@ namespace UnityEngine
         public SkeletonBone[] skeleton;
         public float upperArmTwist, lowerArmTwist, upperLegTwist, lowerLegTwist, armStretch, legStretch, feetSpacing;
         public bool hasTranslationDoF;
+    }
+}
+
+namespace HeadlessSim
+{
+    /// <summary>Minimal PNG encoder (8-bit RGBA, zlib stream built on DeflateStream).</summary>
+    public static class PngWriter
+    {
+        private static readonly uint[] CrcTable = BuildCrcTable();
+
+        private static uint[] BuildCrcTable()
+        {
+            var table = new uint[256];
+            for (uint n = 0; n < 256; n++)
+            {
+                uint c = n;
+                for (int k = 0; k < 8; k++) c = (c & 1) != 0 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+                table[n] = c;
+            }
+
+            return table;
+        }
+
+        private static uint Crc(byte[] type, byte[] data)
+        {
+            uint c = 0xFFFFFFFFu;
+            foreach (byte b in type) c = CrcTable[(c ^ b) & 0xFF] ^ (c >> 8);
+            foreach (byte b in data) c = CrcTable[(c ^ b) & 0xFF] ^ (c >> 8);
+            return c ^ 0xFFFFFFFFu;
+        }
+
+        private static void WriteBigEndian(System.IO.Stream stream, uint value)
+        {
+            stream.WriteByte((byte)(value >> 24));
+            stream.WriteByte((byte)(value >> 16));
+            stream.WriteByte((byte)(value >> 8));
+            stream.WriteByte((byte)value);
+        }
+
+        private static void WriteChunk(System.IO.Stream stream, string type, byte[] data)
+        {
+            byte[] name = System.Text.Encoding.ASCII.GetBytes(type);
+            WriteBigEndian(stream, (uint)data.Length);
+            stream.Write(name, 0, 4);
+            stream.Write(data, 0, data.Length);
+            WriteBigEndian(stream, Crc(name, data));
+        }
+
+        private static byte ToByte(float value)
+        {
+            return (byte)Math.Max(0, Math.Min(255, (int)Math.Round(value * 255f)));
+        }
+
+        /// <summary>Encodes pixels given bottom row first (Unity's Texture2D order).</summary>
+        public static byte[] Encode(int width, int height, UnityEngine.Color[] pixels)
+        {
+            // Raw scanlines, top row first, each prefixed with filter type 0.
+            var raw = new byte[height * (1 + width * 4)];
+            int offset = 0;
+            for (int y = height - 1; y >= 0; y--)
+            {
+                raw[offset++] = 0;
+                for (int x = 0; x < width; x++)
+                {
+                    UnityEngine.Color c = pixels[y * width + x];
+                    raw[offset++] = ToByte(c.r);
+                    raw[offset++] = ToByte(c.g);
+                    raw[offset++] = ToByte(c.b);
+                    raw[offset++] = ToByte(c.a);
+                }
+            }
+
+            byte[] zlib;
+            using (var buffer = new System.IO.MemoryStream())
+            {
+                buffer.WriteByte(0x78);
+                buffer.WriteByte(0x9C);
+                using (var deflate = new System.IO.Compression.DeflateStream(buffer, System.IO.Compression.CompressionMode.Compress, true))
+                {
+                    deflate.Write(raw, 0, raw.Length);
+                }
+
+                uint a = 1, b = 0;
+                foreach (byte value in raw)
+                {
+                    a = (a + value) % 65521;
+                    b = (b + a) % 65521;
+                }
+
+                WriteBigEndian(buffer, (b << 16) | a);
+                zlib = buffer.ToArray();
+            }
+
+            using (var png = new System.IO.MemoryStream())
+            {
+                byte[] signature = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
+                png.Write(signature, 0, signature.Length);
+                using (var header = new System.IO.MemoryStream())
+                {
+                    WriteBigEndian(header, (uint)width);
+                    WriteBigEndian(header, (uint)height);
+                    header.WriteByte(8);  // bit depth
+                    header.WriteByte(6);  // colour type RGBA
+                    header.WriteByte(0);
+                    header.WriteByte(0);
+                    header.WriteByte(0);
+                    WriteChunk(png, "IHDR", header.ToArray());
+                }
+
+                WriteChunk(png, "IDAT", zlib);
+                WriteChunk(png, "IEND", new byte[0]);
+                return png.ToArray();
+            }
+        }
     }
 }

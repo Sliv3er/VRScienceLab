@@ -30,6 +30,7 @@ public static class ProjectChecks
     public static void Run(CheckContext ctx)
     {
         InspectorReferences(ctx);
+        BoardChecks.Run(ctx);
         HeatingStation(ctx);
         CabinetGeometry(ctx);
         CabinetInteraction(ctx);

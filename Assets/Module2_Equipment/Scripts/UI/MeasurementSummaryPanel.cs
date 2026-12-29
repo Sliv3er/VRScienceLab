@@ -84,7 +84,8 @@ namespace VRScienceLab.Module2
                 builder.Length = 0;
                 if (log.Count == 0)
                 {
-                    builder.Append("<color=#7FA6B8>No measurement recorded yet. Press RECORD to store the current readings.</color>");
+                    // Muted slate: readable on the light background of the information board.
+                    builder.Append("<color=#52616F>No measurement recorded yet. Press RECORD MEASUREMENT to store the current readings.</color>");
                 }
 
                 for (int i = 0; i < log.Count; i++)

@@ -25,7 +25,8 @@ namespace VRScienceLab.Module2.EditorTools
     ///   Module2SceneBuilder.Cabinet.cs      storage cabinet (doors, shelves) and its labware
     ///   Module2SceneBuilder.Samples.cs      sample prefabs, tray, weights, SampleManager
     ///   Module2SceneBuilder.Robot.cs        laboratory assistant robot and its stations
-    ///   Module2SceneBuilder.Interface.cs    monitors and UI panels
+    ///   Module2SceneBuilder.Interface.cs    consoles and UI building blocks
+    ///   Module2SceneBuilder.InformationBoard.cs  laboratory information board (wall board above the bench)
     ///   Module2SceneBuilder.Player.cs       XR rig, scientist avatar, input helpers
     ///
     /// Menu: VR Science Lab > Module 2 > Build Lab Scene.

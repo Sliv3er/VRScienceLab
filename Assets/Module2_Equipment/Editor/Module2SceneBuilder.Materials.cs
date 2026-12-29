@@ -30,6 +30,8 @@ namespace VRScienceLab.Module2.EditorTools
             public Material Coat, Scrubs, Skin, Hair, Glove, Shoe, GoggleFrame, GoggleLens;
             // UI
             public Material Screen;
+            // Information board
+            public Material BoardFrame, BoardLight;
         }
 
         private static bool UsesScriptableRenderPipeline => GraphicsSettings.currentRenderPipeline != null;
@@ -134,6 +136,11 @@ namespace VRScienceLab.Module2.EditorTools
                 GoggleLens = CreateMaterial("Scientist_GoggleLens", new Color(0.75f, 0.92f, 1f, 0.30f), 0.96f, 0f, transparent: true),
 
                 Screen = CreateMaterial("UI_ScreenBacking", new Color(0.02f, 0.035f, 0.05f), 0.85f),
+
+                // Dark blue anodised frame and the soft diffuser of its light bar (kept dim: it must
+                // light the frame without glaring next to the text).
+                BoardFrame = CreateMaterial("Board_Frame", new Color(0.070f, 0.150f, 0.250f), 0.55f, 0.45f),
+                BoardLight = CreateMaterial("Board_LightDiffuser", new Color(0.92f, 0.96f, 1f), 0.2f, 0f, emission: new Color(0.80f, 0.90f, 1.0f)),
             };
             return palette;
         }
