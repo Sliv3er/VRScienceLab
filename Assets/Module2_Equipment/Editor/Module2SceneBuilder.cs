@@ -25,11 +25,14 @@ namespace VRScienceLab.Module2.EditorTools
     ///   Module2SceneBuilder.Cabinet.cs      storage cabinet (doors, shelves) and its labware
     ///   Module2SceneBuilder.Samples.cs      sample prefabs, tray, weights, SampleManager
     ///   Module2SceneBuilder.Robot.cs        laboratory assistant robot and its stations
-    ///   Module2SceneBuilder.Interface.cs    consoles and UI building blocks
+    ///   Module2SceneBuilder.Interface.cs    shared canvas and UI building blocks
+    ///   Module2SceneBuilder.Consoles.cs     sample console and robot console (the two side boards)
     ///   Module2SceneBuilder.InformationBoard.cs  laboratory information board (wall board above the bench)
     ///   Module2SceneBuilder.Player.cs       XR rig, scientist avatar, input helpers
+    ///   Module2SceneBuilder.Teleportation.cs  teleportation surface on the floor, in-place scene update
     ///
-    /// Menu: VR Science Lab > Module 2 > Build Lab Scene.
+    /// Menu: VR Science Lab > Module 2 > Build Lab Scene (new scene), or
+    ///       VR Science Lab > Module 2 > Update Open Scene (Teleport + Side Boards) to patch the open scene in place.
     /// Command line: Unity.exe -batchmode -projectPath &lt;path&gt;
     ///               -executeMethod VRScienceLab.Module2.EditorTools.Module2SceneBuilder.BuildFromCommandLine -quit
     /// </summary>
@@ -118,6 +121,7 @@ namespace VRScienceLab.Module2.EditorTools
             BuildLabSystems(context, systems);
 
             BuildXRSetup(context);
+            BuildTeleportation(context.XRRig);
             BuildAvatar(context);
             BuildInterface(context);
             BuildInputHelpers(context, systems);

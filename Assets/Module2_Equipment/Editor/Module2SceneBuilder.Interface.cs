@@ -11,30 +11,29 @@ namespace VRScienceLab.Module2.EditorTools
     // World-space interfaces: the information board and two consoles around the main workbench.
     //   centre : laboratory information board (see Module2SceneBuilder.InformationBoard.cs),
     //            which also shows the measurement summary and the reset controls
-    //   left   : sample management (create / select / remove / move / scale)
-    //   right  : laboratory assistant robot and "find in lab"
-    // One canvas unit is one millimetre on the 1000-px-per-metre monitors, so font sizes read as
-    // millimetres: body text is about 28 mm tall, comfortable from two metres in a headset.
+    //   left   : sample console, right : robot console (see Module2SceneBuilder.Consoles.cs)
+    // This file holds what the three share: the canvas and the UI building blocks.
+    // One canvas unit is one millimetre, so a font size is the text height in millimetres.
     public static partial class Module2SceneBuilder
     {
-        private static readonly Color UiBackground = new Color(0.035f, 0.055f, 0.075f, 1f);
-        private static readonly Color UiCard = new Color(0.075f, 0.115f, 0.15f, 1f);
-        private static readonly Color UiAccent = new Color(0.20f, 0.82f, 0.95f, 1f);
         private static readonly Color UiTextColor = new Color(0.92f, 0.96f, 0.98f, 1f);
-        private static readonly Color UiMuted = new Color(0.55f, 0.68f, 0.76f, 1f);
-        private static readonly Color UiButtonColor = new Color(0.13f, 0.22f, 0.29f, 1f);
-        private static readonly Color UiButtonPrimary = new Color(0.10f, 0.58f, 0.72f, 1f);
-        private static readonly Color UiButtonDanger = new Color(0.62f, 0.20f, 0.18f, 1f);
-        private static readonly Color UiButtonGo = new Color(0.14f, 0.50f, 0.30f, 1f);
 
         private static Sprite uiSprite;
         private static Camera uiEventCamera;
 
         private static void BuildInterface(BuildContext context)
         {
+            PrepareInterface(context);
+            Transform root = new GameObject("Interface").transform;
+            BuildInformationBoard(context, root);
+            BuildSideBoards(context, root);
+        }
+
+        /// <summary>Shared sprite and the event camera of the world-space canvases (the headset camera of the XR rig).</summary>
+        private static void PrepareInterface(BuildContext context)
+        {
             uiSprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
 
-            // Event camera of the world-space canvases: the headset camera of the XR rig.
             uiEventCamera = null;
             if (context.XRRig != null)
             {
@@ -48,75 +47,21 @@ namespace VRScienceLab.Module2.EditorTools
             {
                 Debug.LogWarning("[Module2SceneBuilder] No camera found for the interface canvases; they fall back to Camera.main at runtime.");
             }
+        }
 
-            Transform root = new GameObject("Interface").transform;
-
-            BuildInformationBoard(context, root);
-
-            RectTransform left = CreateMonitor(context.Palette, root, "Sample Console", new Vector3(-2.35f, 1.5f, 0.3f), -66f, 0f, new Vector2(1000f, 750f), 1f, true);
+        /// <summary>The two side boards on floor stands, left and right of the workbench.</summary>
+        private static void BuildSideBoards(BuildContext context, Transform root)
+        {
+            RectTransform left = CreateConsole(context.Palette, root, "Sample Console", "SAMPLE CONSOLE", -2.35f, 0.3f, -66f);
             BuildSampleConsole(context, left);
 
-            RectTransform right = CreateMonitor(context.Palette, root, "Robot Console", new Vector3(2.35f, 1.5f, 0.3f), 66f, 0f, new Vector2(1000f, 750f), 1f, true);
+            RectTransform right = CreateConsole(context.Palette, root, "Robot Console", "ROBOT CONSOLE", 2.35f, 0.3f, 66f);
             BuildRobotConsole(context, right);
         }
 
         // ------------------------------------------------------------------
-        // Monitor (3D housing + world-space canvas)
+        // Canvas shared by the board and the consoles
         // ------------------------------------------------------------------
-
-        private static RectTransform CreateMonitor(Palette palette, Transform parent, string name, Vector3 screenCenter, float yaw, float pitch, Vector2 pixels, float metresPerThousandPixels, bool floorStand)
-        {
-            GameObject root = CreateRoot(name, parent, screenCenter);
-            root.transform.rotation = Quaternion.Euler(pitch, yaw, 0f);
-
-            float scale = 0.001f * metresPerThousandPixels;
-            float width = pixels.x * scale;
-            float height = pixels.y * scale;
-
-            // Housing behind the screen (thickness along +Z, away from the viewer).
-            GameObject housing = MeshObject("Housing", root.transform, ProceduralMeshFactory.BevelBox(width + 0.05f, 0.035f, height + 0.05f, 0.02f, 0.006f), new Vector3(0f, 0f, 0.004f), palette.DarkPlastic);
-            housing.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            NoShadows(Box("Screen Backing", root.transform, new Vector3(0f, 0f, 0.003f), new Vector3(width + 0.004f, height + 0.004f, 0.002f), palette.Screen, false));
-            NoShadows(Box("Status Light", root.transform, new Vector3(0f, -height * 0.5f - 0.014f, 0.001f), new Vector3(0.08f, 0.006f, 0.004f), palette.Accent, false));
-
-            if (floorStand)
-            {
-                // Pole and weighted base, built upright in world space.
-                Transform stand = CreateChild("Stand", parent, Vector3.zero).transform;
-                Vector3 back = root.transform.forward;
-                var foot = new Vector3(screenCenter.x + back.x * 0.07f, 0f, screenCenter.z + back.z * 0.07f);
-                stand.position = foot;
-                Lathe("Base", stand, "MonitorFloorBase", new[]
-                {
-                    new Vector2(0f, 0f), new Vector2(0.24f, 0f), new Vector2(0.25f, 0.01f), new Vector2(0.23f, 0.025f), new Vector2(0.04f, 0.04f), new Vector2(0f, 0.04f),
-                }, Vector3.zero, palette.DarkPlastic, 40);
-                Lathe("Pole", stand, "MonitorPole_" + Mathf.RoundToInt(screenCenter.y * 100f), CylinderProfile(0.024f, screenCenter.y - 0.03f, 0.003f), new Vector3(0f, 0.03f, 0f), palette.BrushedSteel, 20);
-                GameObject bracket = Box("Bracket", stand, new Vector3(0f, screenCenter.y, 0f), new Vector3(0.16f, 0.16f, 0.07f), palette.DarkPlastic, false);
-                bracket.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
-                var collider = stand.gameObject.AddComponent<CapsuleCollider>();
-                collider.center = new Vector3(0f, 0.6f, 0f);
-                collider.radius = 0.06f;
-                collider.height = 1.2f;
-
-                // Added after the NavMesh bake, so it carves its own hole for the robot.
-                var obstacle = stand.gameObject.AddComponent<UnityEngine.AI.NavMeshObstacle>();
-                obstacle.shape = UnityEngine.AI.NavMeshObstacleShape.Capsule;
-                obstacle.center = new Vector3(0f, 0.5f, 0f);
-                obstacle.radius = 0.27f;
-                obstacle.height = 1f;
-                obstacle.carving = true;
-            }
-            else
-            {
-                // Wall arm.
-                Box("Wall Arm", root.transform, new Vector3(0f, 0f, 0.085f), new Vector3(0.12f, 0.12f, 0.1f), palette.DarkPlastic, false);
-                Box("Wall Plate", root.transform, new Vector3(0f, 0f, 0.128f), new Vector3(0.3f, 0.3f, 0.012f), palette.BrushedSteel, false);
-            }
-
-            RectTransform rect = CreateScreenCanvas(root.transform, pixels, scale, UiBackground);
-            UiImage("Top Accent", rect, 0f, 0f, pixels.x, 8f, UiAccent, false);
-            return rect;
-        }
 
         /// <summary>
         /// World-space canvas of a screen, centred on <paramref name="root"/>: canvas, scaler, both
@@ -204,13 +149,6 @@ namespace VRScienceLab.Module2.EditorTools
             return tmp;
         }
 
-        private static TextMeshProUGUI UiSectionLabel(Transform parent, float x, float y, string text)
-        {
-            TextMeshProUGUI label = UiText("Section " + text, parent, x, y, 900f, 28f, text, 21f, UiMuted, FontStyles.Bold);
-            label.characterSpacing = 6f;
-            return label;
-        }
-
         private static Button UiButton(string name, Transform parent, float x, float y, float width, float height, string label, Color color, float fontSize = 27f)
         {
             Image image = UiImage(name, parent, x, y, width, height, color);
@@ -243,19 +181,6 @@ namespace VRScienceLab.Module2.EditorTools
             return button;
         }
 
-        /// <summary>Card with a small caption and a large value; returns the value text.</summary>
-        private static TextMeshProUGUI UiTile(Transform parent, float x, float y, float width, float height, string caption, string value, float valueSize = 50f)
-        {
-            Image card = UiImage("Tile " + caption, parent, x, y, width, height, UiCard);
-            UiText("Caption", card.transform, 20f, 14f, width - 40f, 26f, caption, 20f, UiMuted, FontStyles.Bold).characterSpacing = 6f;
-            TextMeshProUGUI valueText = UiText("Value", card.transform, 20f, 42f, width - 40f, height - 50f, value, valueSize, UiAccent, FontStyles.Bold, TextAlignmentOptions.Left);
-            valueText.enableAutoSizing = true;
-            valueText.fontSizeMax = valueSize;
-            valueText.fontSizeMin = valueSize * 0.45f;
-            valueText.textWrappingMode = TextWrappingModes.NoWrap;
-            return valueText;
-        }
-
         private static void OnClick(Button button, UnityAction action)
         {
             UnityEventTools.AddPersistentListener(button.onClick, action);
@@ -264,159 +189,6 @@ namespace VRScienceLab.Module2.EditorTools
         private static void OnClick(Button button, UnityAction<int> action, int argument)
         {
             UnityEventTools.AddIntPersistentListener(button.onClick, action, argument);
-        }
-
-        // ------------------------------------------------------------------
-        // Left monitor: sample management
-        // ------------------------------------------------------------------
-
-        private static void BuildSampleConsole(BuildContext context, RectTransform canvas)
-        {
-            SampleManager manager = context.SampleManager;
-
-            UiText("Header", canvas, 40f, 30f, 640f, 52f, "SAMPLE MANAGEMENT", 40f, UiTextColor, FontStyles.Bold);
-            UiText("Count Caption", canvas, 700f, 30f, 140f, 52f, "IN LAB", 20f, UiMuted, FontStyles.Bold, TextAlignmentOptions.Right);
-            TextMeshProUGUI count = UiText("Count", canvas, 850f, 24f, 110f, 56f, "0 / 8", 40f, UiAccent, FontStyles.Bold, TextAlignmentOptions.Right);
-
-            UiSectionLabel(canvas, 40f, 100f, "CREATE A SAMPLE");
-            string[] createLabels = { "BEAKER", "TEST TUBE", "FLASK", "SAMPLE BOX" };
-            int[] createIndices = { 1, 3, 4, 5 };
-            for (int i = 0; i < createLabels.Length; i++)
-            {
-                Button create = UiButton("Create " + createLabels[i], canvas, 40f + i * 235f, 130f, 215f, 80f, createLabels[i], UiButtonPrimary);
-                OnClick(create, manager.CreateSampleFromButton, createIndices[i]);
-            }
-
-            UiSectionLabel(canvas, 40f, 230f, "SELECT AND REMOVE");
-            Button selectNext = UiButton("Select Next", canvas, 40f, 260f, 290f, 80f, "SELECT NEXT", UiButtonColor);
-            Button remove = UiButton("Remove Selected", canvas, 350f, 260f, 310f, 80f, "REMOVE SELECTED", UiButtonDanger);
-            Button resetSamples = UiButton("Reset Samples", canvas, 680f, 260f, 280f, 80f, "RESET SAMPLES", UiButtonColor);
-            OnClick(selectNext, manager.SelectNext);
-            OnClick(remove, manager.RemoveSelected);
-            OnClick(resetSamples, manager.ResetSamples);
-
-            UiImage("Selected Card", canvas, 40f, 358f, 920f, 132f, UiCard);
-            TextMeshProUGUI selected = UiText("Selected", canvas, 64f, 370f, 880f, 112f, "No sample selected", 27f, UiTextColor);
-            selected.lineSpacing = 8f;
-
-            UiSectionLabel(canvas, 40f, 506f, "MOVE THE SELECTED SAMPLE TO");
-            string[] moveLabels = { "SCALE PAN", "HEATING PLATE", "THERMOMETER" };
-            for (int i = 0; i < moveLabels.Length; i++)
-            {
-                Button move = UiButton("Move To " + moveLabels[i], canvas, 40f + i * 235f, 536f, 215f, 74f, moveLabels[i], UiButtonColor, 24f);
-                OnClick(move, manager.MoveSelectedToStation, i);
-            }
-
-            Button tray = UiButton("Return To Tray", canvas, 745f, 536f, 215f, 74f, "TRAY", UiButtonColor, 24f);
-            OnClick(tray, manager.ReturnSelectedToTray);
-
-            UiSectionLabel(canvas, 40f, 626f, "SIZE OF THE SELECTED SAMPLE");
-            Button smaller = UiButton("Scale Down", canvas, 40f, 654f, 215f, 70f, "SMALLER  -", UiButtonColor, 24f);
-            Button larger = UiButton("Scale Up", canvas, 275f, 654f, 215f, 70f, "LARGER  +", UiButtonColor, 24f);
-            OnClick(smaller, manager.ScaleSelectedDown);
-            OnClick(larger, manager.ScaleSelectedUp);
-
-            TextMeshProUGUI message = UiText("Message", canvas, 515f, 654f, 445f, 70f, "", 23f, UiAccent, FontStyles.Normal, TextAlignmentOptions.Left);
-
-            var panel = canvas.gameObject.AddComponent<SampleManagerPanel>();
-            SetReference(panel, "manager", manager);
-            SetReference(panel, "countText", count);
-            SetReference(panel, "selectedText", selected);
-            SetReference(panel, "messageText", message);
-        }
-
-        // ------------------------------------------------------------------
-        // Right monitor: assistant robot and scene search
-        // ------------------------------------------------------------------
-
-        private static void BuildRobotConsole(BuildContext context, RectTransform canvas)
-        {
-            LabAssistantRobot robot = context.Robot;
-            LabDirectory directory = context.Directory;
-
-            // Every button calls the RobotControlPanel, which shows the command it received and the
-            // robot's answer, then forwards it to the robot.
-            var robotPanel = canvas.gameObject.AddComponent<RobotControlPanel>();
-            SetReference(robotPanel, "robot", robot);
-
-            UiText("Header", canvas, 40f, 26f, 700f, 52f, "LABORATORY ASSISTANT", 40f, UiTextColor, FontStyles.Bold);
-            TextMeshProUGUI navigation = UiText("Navigation", canvas, 700f, 36f, 260f, 34f, "NAVMESH OK", 21f, UiMuted, FontStyles.Bold, TextAlignmentOptions.Right);
-
-            TextMeshProUGUI state = UiTile(canvas, 40f, 84f, 300f, 104f, "STATE", "IDLE", 38f);
-            TextMeshProUGUI destination = UiTile(canvas, 355f, 84f, 385f, 104f, "DESTINATION", "none", 38f);
-            TextMeshProUGUI distance = UiTile(canvas, 755f, 84f, 205f, 104f, "DISTANCE", "0.0 m", 38f);
-
-            // ---- Main destinations (two rows of two large buttons).
-            UiSectionLabel(canvas, 40f, 198f, "SEND THE ROBOT TO");
-            int stationCount = new SerializedObject(robot).FindProperty("stations").arraySize;
-            var stationGraphics = new Object[stationCount];
-            int[] mainStations = { RobotStationScale, RobotStationHeating, RobotStationCabinet, RobotStationWorkbench };
-            for (int i = 0; i < mainStations.Length; i++)
-            {
-                int station = mainStations[i];
-                string label = "GO TO " + RobotStationSpecs[station].Name.ToUpperInvariant();
-                float x = 40f + (i % 2) * 465f;
-                float y = 226f + (i / 2) * 78f;
-                Button go = UiButton(label, canvas, x, y, 455f, 68f, label, UiButtonPrimary, 25f);
-                OnClick(go, robotPanel.GoToStation, station);
-                stationGraphics[station] = go.targetGraphic;
-            }
-
-            // ---- Stop and return.
-            Button stop = UiButton("STOP ROBOT", canvas, 40f, 382f, 300f, 72f, "STOP ROBOT", UiButtonDanger, 27f);
-            Button home = UiButton("RETURN TO STARTING POSITION", canvas, 350f, 382f, 610f, 72f, "RETURN TO STARTING POSITION", UiButtonGo, 25f);
-            OnClick(stop, robotPanel.StopRobot);
-            OnClick(home, robotPanel.ReturnToStart);
-            stationGraphics[RobotStationStart] = home.targetGraphic;
-
-            // ---- Secondary controls: resume, the two extra stations, automatic tour.
-            Button resume = UiButton("RESUME", canvas, 40f, 464f, 222f, 54f, "RESUME", UiButtonColor, 21f);
-            OnClick(resume, robotPanel.ResumeRobot);
-            float extraX = 272f;
-            for (int station = RobotStationWorkbench + 1; station < stationCount && station < RobotStationSpecs.Length; station++)
-            {
-                string label = RobotStationSpecs[station].Name.ToUpperInvariant();
-                Button extra = UiButton("GO TO " + label, canvas, extraX, 464f, 222f, 54f, label, UiButtonColor, 21f);
-                OnClick(extra, robotPanel.GoToStation, station);
-                stationGraphics[station] = extra.targetGraphic;
-                extraX += 232f;
-            }
-
-            Button tour = UiButton("AUTO TOUR", canvas, 736f, 464f, 224f, 54f, "AUTO TOUR", UiButtonColor, 21f);
-            OnClick(tour, robotPanel.ToggleTour);
-
-            // ---- Last command and the robot's answer.
-            UiImage("Command Card", canvas, 40f, 528f, 920f, 46f, UiCard);
-            TextMeshProUGUI command = UiText("Command", canvas, 58f, 534f, 884f, 34f, "Press a button to send the robot to a station.", 21f, UiAccent, FontStyles.Bold, TextAlignmentOptions.Left);
-            command.textWrappingMode = TextWrappingModes.NoWrap;
-            command.enableAutoSizing = true;
-            command.fontSizeMax = 21f;
-            command.fontSizeMin = 13f;
-
-            SetReference(robotPanel, "stateText", state);
-            SetReference(robotPanel, "destinationText", destination);
-            SetReference(robotPanel, "distanceText", distance);
-            SetReference(robotPanel, "commandText", command);
-            SetReference(robotPanel, "navigationText", navigation);
-            SetReferences(robotPanel, "stationButtonGraphics", stationGraphics);
-
-            // ---- Find in the laboratory (scene search).
-            UiSectionLabel(canvas, 40f, 586f, "FIND IN THE LABORATORY");
-            string[] findLabels = { "SCALE", "HEATER", "TIMER", "THERMOMETER" };
-            for (int i = 0; i < findLabels.Length; i++)
-            {
-                Button find = UiButton("Find " + findLabels[i], canvas, 40f + i * 187f, 612f, 172f, 50f, findLabels[i], UiButtonColor, 20f);
-                OnClick(find, directory.LocateInstrument, i);
-            }
-
-            Button heaviest = UiButton("Find Heaviest", canvas, 788f, 612f, 172f, 50f, "HEAVIEST", UiButtonColor, 20f);
-            OnClick(heaviest, directory.LocateHeaviestSample);
-
-            UiImage("Report Card", canvas, 40f, 670f, 920f, 68f, UiCard);
-            TextMeshProUGUI report = UiText("Report", canvas, 58f, 676f, 884f, 58f, "Press a button to search the scene for an instrument or a sample.", 20f, UiTextColor);
-            var reportDisplay = report.gameObject.AddComponent<StatusTextDisplay>();
-            SetReference(reportDisplay, "target", report);
-            UnityEventTools.AddPersistentListener(directory.onSearchCompleted, reportDisplay.Show);
         }
     }
 }

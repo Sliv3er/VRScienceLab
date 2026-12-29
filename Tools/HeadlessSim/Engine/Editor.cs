@@ -81,7 +81,18 @@ namespace UnityEditor
             string path = folder + "/XR Origin (XR Rig).prefab";
             if (AssetDatabase.LoadAssetAtPath<GameObject>(path) != null) return;
 
+            // Same structure and serialized values as the 3.6.1 prefab, for the parts the project relies on:
+            //   XR Origin (XR Rig)            layer 2, XROrigin
+            //     Camera Offset
+            //       Main Camera
+            //       Left / Right Controller  ControllerInputActionManager (left: smooth motion, right: teleport)
+            //         Near-Far Interactor    interaction layers: Default
+            //         Teleport Interactor    XRRayInteractor, projectile curve, interaction layer 31,
+            //                                raycast mask layers 0 / 5 / 31, triggers ignored
+            //     Locomotion                 LocomotionMediator + XRBodyTransformer
+            //       Teleportation            TeleportationProvider
             var rig = new GameObject("XR Origin (XR Rig)");
+            rig.layer = 2;
             var xrOrigin = rig.AddComponent<Unity.XR.CoreUtils.XROrigin>();
             var offset = new GameObject("Camera Offset");
             offset.transform.SetParent(rig.transform, false);
@@ -95,14 +106,52 @@ namespace UnityEditor
             xrOrigin.CameraFloorOffsetObject = offset;
             foreach (string hand in new[] { "Left Controller", "Right Controller" })
             {
+                bool left = hand.StartsWith("Left");
+                var handedness = left ? UnityEngine.XR.Interaction.Toolkit.InteractorHandedness.Left : UnityEngine.XR.Interaction.Toolkit.InteractorHandedness.Right;
                 var controller = new GameObject(hand);
                 controller.transform.SetParent(offset.transform, false);
-                controller.transform.localPosition = new Vector3(hand.StartsWith("Left") ? -0.2f : 0.2f, 1.2f, 0.3f);
+                controller.transform.localPosition = new Vector3(left ? -0.2f : 0.2f, 1.2f, 0.3f);
                 controller.AddComponent<UnityEngine.XR.Interaction.Toolkit.Inputs.Haptics.HapticImpulsePlayer>();
-                var interactor = new GameObject("Near-Far Interactor");
-                interactor.transform.SetParent(controller.transform, false);
-                interactor.AddComponent<UnityEngine.XR.Interaction.Toolkit.Interactors.NearFarInteractor>();
+
+                var nearFarObject = new GameObject("Near-Far Interactor");
+                nearFarObject.transform.SetParent(controller.transform, false);
+                var nearFar = nearFarObject.AddComponent<UnityEngine.XR.Interaction.Toolkit.Interactors.NearFarInteractor>();
+                nearFar.interactionLayers = 1;
+                nearFar.handedness = handedness;
+
+                var teleportObject = new GameObject("Teleport Interactor");
+                teleportObject.transform.SetParent(controller.transform, false);
+                var teleport = teleportObject.AddComponent<UnityEngine.XR.Interaction.Toolkit.Interactors.XRRayInteractor>();
+                teleport.interactionLayers = 1 << 31;
+                teleport.raycastMask = unchecked((int)0x80000021);
+                teleport.raycastTriggerInteraction = QueryTriggerInteraction.Ignore;
+                teleport.lineType = UnityEngine.XR.Interaction.Toolkit.Interactors.XRRayInteractor.LineType.ProjectileCurve;
+                teleport.velocity = 10f;
+                teleport.acceleration = 9.8f;
+                teleport.maxRaycastDistance = 30f;
+                teleport.hitClosestOnly = true;
+                teleport.enableUIInteraction = false;
+                teleport.selectActionTrigger = UnityEngine.XR.Interaction.Toolkit.Interactors.XRBaseInputInteractor.InputTriggerType.State;
+                teleport.handedness = handedness;
+
+                var actions = controller.AddComponent<UnityEngine.XR.Interaction.Toolkit.Samples.StarterAssets.ControllerInputActionManager>();
+                actions.nearFarInteractor = nearFar;
+                actions.teleportInteractor = teleport;
+                actions.smoothMotionEnabled = left; // left stick moves, right stick teleports and snap-turns
+                actions.smoothTurnEnabled = false;
             }
+
+            var locomotion = new GameObject("Locomotion");
+            locomotion.layer = 2;
+            locomotion.transform.SetParent(rig.transform, false);
+            locomotion.AddComponent<UnityEngine.XR.Interaction.Toolkit.Locomotion.XRBodyTransformer>().xrOrigin = xrOrigin;
+            var mediator = locomotion.AddComponent<UnityEngine.XR.Interaction.Toolkit.Locomotion.LocomotionMediator>();
+            var teleportation = new GameObject("Teleportation");
+            teleportation.layer = 2;
+            teleportation.transform.SetParent(locomotion.transform, false);
+            var provider = teleportation.AddComponent<UnityEngine.XR.Interaction.Toolkit.Locomotion.Teleportation.TeleportationProvider>();
+            provider.mediator = mediator;
+            provider.transformationPriority = 20;
 
             AssetDatabase.EnsureFolderChain(folder);
             PrefabUtility.SaveAsPrefabAsset(rig, path);

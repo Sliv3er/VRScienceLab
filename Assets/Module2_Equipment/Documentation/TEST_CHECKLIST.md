@@ -70,6 +70,24 @@ covers the same behavior where one exists.
 | V6 | Hold Grip on a button | Only one press is registered (no auto-repeat) |
 | V7 | Headset (OpenXR) | Same behavior as V1–V5; controller vibrates briefly on each press |
 | V8 | Project Settings > XR Plug-in Management | OpenXR enabled, Project Validation shows no errors |
+| V9 | Push the right thumbstick forward (simulator: hold I) and aim at open floor | The teleport curve appears and is valid on the floor |
+| V10 | Release the thumbstick (simulator: release I) | The player stands where the curve ended; height and facing are unchanged |
+| V11 | Aim the curve at the workbench top, a wall, the island table | The curve is not valid; releasing does not move the player |
+| V12 | Aim at the floor, press Grip, then release the thumbstick | The teleport is cancelled |
+| V13 | After teleporting: grab a sample, press an instrument button, press a screen button | All three still work |
+| V14 | Hierarchy: `Teleportation Area` | Teleportation Area component, Colliders = Floor, Interaction Layer Mask = layer 31, provider = the rig's |
+
+## Side boards
+
+| # | Check | Expected |
+|---|---|---|
+| B1 | Look at the board left of the workbench | *Sample Management*: dark blue frame and header, white cards, same style as the main board |
+| B2 | Look at the board right of the workbench | *Laboratory Assistant*: same style, different layout (status tiles, destinations, search) |
+| B3 | Read both from the start position | Every text is sharp and complete; nothing is cut off or overlaps |
+| B4 | Left board: CREATE, SELECT NEXT, REMOVE, RESET, MOVE TO, SMALLER / LARGER | Each does what it did before; the counter, the sample data and the message update |
+| B5 | Right board: every GO TO button, STOP, RETURN, RESUME, AUTO TOUR | The robot obeys; state, destination, distance and the command line update; the destination button turns green |
+| B6 | Right board: SCALE, HEATER, TIMER, THERMOMETER, HEAVIEST | The beacon moves and the report text describes what was found |
+| B7 | Main information board | Unchanged |
 
 ## State transitions, missing references, robustness
 

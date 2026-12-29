@@ -180,12 +180,12 @@ public static class BoardChecks
 
     // ------------------------------------------------------------------ typography, fit, contrast
 
-    private static void Typography(CheckContext ctx, List<UiElement> elements, string view)
+    private static void Typography(CheckContext ctx, List<UiElement> elements, string view, bool allowShrink = false, int minimumTexts = 20)
     {
         List<UiElement> texts = elements.Where(e => e.Text != null && TextMetrics.StripTags(e.Text.text).Trim().Length > 0).ToList();
         float smallest = float.MaxValue, lowestContrast = float.MaxValue;
         string smallestName = string.Empty, lowestName = string.Empty;
-        int unfit = 0, truncating = 0, lowContrast = 0, outside = 0;
+        int unfit = 0, truncating = 0, lowContrast = 0, outside = 0, shrunk = 0;
         var inks = new List<KeyValuePair<UiElement, Rect>>();
 
         foreach (UiElement e in texts)
@@ -198,6 +198,19 @@ public static class BoardChecks
             Vector2 ink = TextMetrics.InkSize(t, e.Width);
             bool columns = t.text.Contains("<pos=");
             bool fits = (columns || ink.x <= e.Width * 0.985f) && ink.y <= e.Height + 1.5f;
+            if (!fits && allowShrink && t.enableAutoSizing && t.textWrappingMode == TextWrappingModes.NoWrap)
+            {
+                // A live value (station name, reading) may use TextMeshPro's auto-sizing, down to its minimum size.
+                float needed = t.fontSize * Mathf.Min(1f, e.Width * 0.985f / ink.x);
+                if (needed >= t.fontSizeMin && needed >= MinimumFontSize)
+                {
+                    fits = true;
+                    shrunk++;
+                    ink = new Vector2(e.Width * 0.985f, ink.y * needed / t.fontSize);
+                    t.fontSize = Mathf.Floor(needed); // what TextMeshPro's auto-sizing does
+                }
+            }
+
             if (!fits)
             {
                 unfit++;
@@ -252,9 +265,9 @@ public static class BoardChecks
         }
 
         float degrees = 2f * Mathf.Atan(smallest * 0.5f / ReadingDistanceMillimetres) * Mathf.Rad2Deg;
-        ctx.Check(texts.Count >= 20, $"[{view}] {texts.Count} text blocks inspected");
+        ctx.Check(texts.Count >= minimumTexts, $"[{view}] {texts.Count} text blocks inspected" + (shrunk > 0 ? $" ({shrunk} live value(s) use auto-sizing, never below 24 mm)" : string.Empty));
         ctx.Check(smallest >= MinimumFontSize, $"[{view}] Smallest text is {smallest:0} mm tall ('{smallestName}'): {degrees:0.00} degree at 1.5 m (minimum 24 mm, 0.9 degree)");
-        ctx.Check(unfit == 0, $"[{view}] Every text fits in its box at its full size, with LiberationSans / Arial metrics");
+        ctx.Check(unfit == 0, $"[{view}] Every text fits in its box, with LiberationSans / Arial metrics");
         ctx.Check(truncating == 0, $"[{view}] No text block can be truncated");
         ctx.Check(collisions == 0, $"[{view}] No two texts overlap");
         ctx.Check(outside == 0, $"[{view}] Every text stays inside its card or band");
@@ -340,5 +353,115 @@ public static class BoardChecks
         for (int i = log.Count; i < log.MaximumEntries; i++) log.RecordMeasurement();
         panel.BeginSession();
         ctx.StepFrames(5);
+    }
+
+    // ------------------------------------------------------------------ the two side boards
+
+    private static readonly string[] SideBoardNames = { "Sample Console", "Robot Console" };
+
+    /// <summary>
+    /// The two side boards (sample console, robot console): same design language as the main
+    /// board, readable texts, and their worst-case live content (long station name, long
+    /// messages, a selected sample). Runs last: it leaves the robot away from its dock.
+    /// </summary>
+    public static void SideBoards(CheckContext ctx)
+    {
+        ctx.Section("Side boards: sample console and robot console");
+
+        var boardCanvas = (RectTransform)ctx.Find<WelcomePanel>().transform;
+        Color boardPanel = boardCanvas.GetComponent<Image>().color;
+        Material boardFrame = boardCanvas.parent.Find("Frame").GetComponent<Renderer>().sharedMaterial;
+        Color headerColor = boardCanvas.Find("Header/Header Band").GetComponent<Image>().color;
+
+        // Put worst-case content on both.
+        var manager = ctx.Find<SampleManager>();
+        manager.SelectNext();
+        manager.CreateSample(4);
+        var robotPanel = ctx.Find<RobotControlPanel>();
+        var robot = ctx.Find<LabAssistantRobot>();
+        robotPanel.GoToStation(robot.FindStationIndex("Laboratory Workbench"));
+        ctx.Find<LabDirectory>().LocateInstrument(0);
+        ctx.Step(1f);
+
+        // Exactly one of each, also after an in-place update of the scene.
+        Transform interfaceRoot = GameObject.Find("Interface").transform;
+        var children = new List<string>();
+        foreach (Transform child in interfaceRoot) children.Add(child.name);
+        ctx.Check(children.Count == 5 && children.Count(n => n == "Information Board") == 1 && children.Count(n => n == "Sample Console") == 1
+                  && children.Count(n => n == "Robot Console") == 1 && children.Count(n => n == "Stand") == 2,
+            "Interface holds the information board, one sample console, one robot console and their two stands (" + string.Join(", ", children) + ")");
+        var directory = ctx.Find<LabDirectory>();
+        int listeners = directory.onSearchCompleted.GetPersistentEventCount();
+        ctx.Check(listeners == 1 && directory.onSearchCompleted.GetPersistentTarget(0) is StatusTextDisplay display && display != null
+                  && display.transform.IsChildOf(GameObject.Find("Robot Console").transform),
+            $"The search report of the robot console is the directory's only listener ({listeners})");
+        ctx.Check(ctx.FindAll<SampleManagerPanel>().Count == 1 && ctx.FindAll<RobotControlPanel>().Count == 1 && ctx.FindAll<StatusTextDisplay>().Count == 1,
+            "One SampleManagerPanel, one RobotControlPanel, one StatusTextDisplay: the same scripts as before");
+
+        var views = new List<KeyValuePair<string, List<UiElement>>>();
+        Vector2 size = Vector2.zero;
+        foreach (string name in SideBoardNames)
+        {
+            GameObject console = GameObject.Find(name);
+            if (!ctx.Check(console != null && console.transform.Find("Canvas") != null, $"{name} exists")) continue;
+            var canvas = (RectTransform)console.transform.Find("Canvas");
+            size = canvas.rect.size;
+
+            var corners = new Vector3[4];
+            canvas.GetWorldCorners(corners);
+            float width = Vector3.Distance(corners[0], corners[3]), height = Vector3.Distance(corners[0], corners[1]);
+            float bottom = corners.Min(c => c.y), top = corners.Max(c => c.y);
+            Vector3 center = (corners[0] + corners[2]) * 0.5f;
+            ctx.Check(Mathf.Abs(width - 1.2f) < 0.01f && Mathf.Abs(height - 1.0f) < 0.01f && bottom > 1.05f && top < 2.2f,
+                $"{name}: 1.20 m x 1.00 m, from {bottom:0.00} m to {top:0.00} m above the floor");
+            Vector3 toConsole = center - Eye;
+            toConsole.y = 0f;
+            ctx.Check(Vector3.Dot(canvas.forward, toConsole.normalized) > 0.9f, $"{name}: turned toward the user's start position ({toConsole.magnitude:0.00} m away)");
+
+            // Same design language as the main board.
+            Renderer frame = console.transform.Find("Frame") != null ? console.transform.Find("Frame").GetComponent<Renderer>() : null;
+            ctx.Check(frame != null && frame.sharedMaterial == boardFrame && console.transform.Find("Bezel") != null && console.transform.Find("Name Plaque") != null,
+                $"{name}: same frame material, bezel and name plaque as the main board");
+            Image band = canvas.Find("Header Band") != null ? canvas.Find("Header Band").GetComponent<Image>() : null;
+            ctx.Check(canvas.GetComponent<Image>().color == boardPanel && band != null && band.color == headerColor,
+                $"{name}: same panel and header colours as the main board");
+            TMP_Text title = canvas.Find("Title") != null ? canvas.Find("Title").GetComponent<TMP_Text>() : null;
+            ctx.Check(title != null && title.fontSize >= 48f && canvas.Find("Emblem") != null,
+                $"{name}: header with pictogram and a {(title != null ? title.fontSize : 0f):0} mm title");
+
+            List<UiElement> elements = BoardPreview.Collect(canvas);
+            int panels = elements.Count(e => e.Image != null && e.Name.StartsWith("Panel "));
+            ctx.Check(panels >= 2, $"{name}: {panels} section cards with headings");
+            List<UiElement> cards = elements.Where(e => e.Image != null && (e.Name.StartsWith("Panel ") || e.Name.StartsWith("Tile ") || e.Name == "Command Card")).ToList();
+            bool aligned = cards.All(c => c.X >= 35.5f && c.Right <= size.x - 35.5f && c.Bottom <= size.y - 30f);
+            int overlaps = 0;
+            for (int a = 0; a < cards.Count; a++)
+            {
+                for (int b = a + 1; b < cards.Count; b++)
+                {
+                    if (cards[a].X < cards[b].Right && cards[a].Right > cards[b].X && cards[a].Y < cards[b].Bottom && cards[a].Bottom > cards[b].Y) overlaps++;
+                }
+            }
+
+            ctx.Check(aligned && overlaps == 0, $"{name}: cards keep a 36 mm margin and do not overlap");
+            Typography(ctx, elements, name, true, 18);
+            views.Add(new KeyValuePair<string, List<UiElement>>(name + " (with live content)", elements));
+        }
+
+        // Longest state text: the automatic tour adds "(TOUR)" to the state.
+        robotPanel.ToggleTour();
+        ctx.Step(0.5f);
+        var robotCanvas = (RectTransform)GameObject.Find("Robot Console").transform.Find("Canvas");
+        List<UiElement> tour = BoardPreview.Collect(robotCanvas);
+        Typography(ctx, tour, "Robot Console, automatic tour", true, 18);
+        robotPanel.ToggleTour();
+        ctx.Step(0.2f);
+
+        // The main board is untouched by the side-board work.
+        ctx.Check(boardCanvas.rect.size == new Vector2(2200f, 1000f) && boardCanvas.parent.name == "Information Board", "The main information board is unchanged (2200 x 1000, same object)");
+
+        string path = Path.GetFullPath(Path.Combine(Environment.CurrentDirectory, "..", "preview", "side-boards.html"));
+        BoardPreview.WriteHtml(path, size, views);
+        ctx.Info("HTML preview written to " + path);
     }
 }

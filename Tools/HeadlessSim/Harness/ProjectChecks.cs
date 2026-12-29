@@ -38,6 +38,8 @@ public static class ProjectChecks
         RobotNavigation(ctx);
         RobotControlScreen(ctx);
         KeyboardShortcuts(ctx);
+        BoardChecks.SideBoards(ctx);
+        TeleportChecks.Run(ctx);
     }
 
     // ------------------------------------------------------------------ helpers
@@ -559,29 +561,31 @@ public static class ProjectChecks
         ctx.Check(screens == 3, "Three screens (main display, sample console, robot console)");
 
         // Every button of every screen: wired, clickable, inside its screen, not covered by another button.
+        // Rectangles are taken in canvas coordinates, whatever card the button sits in.
         int buttons = 0, unwired = 0, outside = 0, covered = 0;
         foreach (Canvas canvas in ui.GetComponentsInChildren<Canvas>(true))
         {
-            var rects = new List<KeyValuePair<string, Rect>>();
-            Vector2 size = ((RectTransform)canvas.transform).sizeDelta;
+            var canvasRect = (RectTransform)canvas.transform;
+            Vector2 size = canvasRect.rect.size;
+            List<UiElement> elements = BoardPreview.Collect(canvasRect);
+            var placed = new List<UiElement>();
             foreach (Button button in canvas.GetComponentsInChildren<Button>(true))
             {
                 buttons++;
                 if (button.onClick.GetPersistentEventCount() == 0 || button.onClick.GetPersistentTarget(0) == null) { unwired++; ctx.Info("not wired: " + button.name); }
                 if (button.targetGraphic == null || !button.targetGraphic.raycastTarget) { unwired++; ctx.Info("no raycast target: " + button.name); }
 
-                var rt = (RectTransform)button.transform;
-                var rect = new Rect(rt.anchoredPosition.x, -rt.anchoredPosition.y, rt.sizeDelta.x, rt.sizeDelta.y);
-                if (rect.xMin < 0f || rect.yMin < 0f || rect.xMax > size.x || rect.yMax > size.y) { outside++; ctx.Info($"outside its screen: {button.name} {rect}"); }
-                if (button.gameObject.activeInHierarchy)
-                {
-                    foreach (KeyValuePair<string, Rect> other in rects)
-                    {
-                        if (rect.Overlaps(other.Value)) { covered++; ctx.Info($"overlap: {button.name} / {other.Key}"); }
-                    }
+                UiElement element = elements.FirstOrDefault(e => ReferenceEquals(e.Graphic, button.targetGraphic));
+                if (element == null) continue; // button of a view that is not shown right now
 
-                    rects.Add(new KeyValuePair<string, Rect>(button.name, rect));
+                if (element.X < 0f || element.Y < 0f || element.Right > size.x || element.Bottom > size.y) { outside++; ctx.Info("outside its screen: " + element); }
+                foreach (UiElement other in placed)
+                {
+                    bool overlap = element.X < other.Right - 0.5f && element.Right > other.X + 0.5f && element.Y < other.Bottom - 0.5f && element.Bottom > other.Y + 0.5f;
+                    if (overlap) { covered++; ctx.Info($"overlap: {element.Name} / {other.Name}"); }
                 }
+
+                placed.Add(element);
             }
         }
 

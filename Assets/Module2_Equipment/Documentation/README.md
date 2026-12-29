@@ -25,6 +25,10 @@ and every scientific behavior is a simple documented model (see section 10).
 >
 > **Information board.** The wall display above the workbench is now a sectioned laboratory
 > information board designed for reading in VR. See [`INFORMATION_BOARD.md`](INFORMATION_BOARD.md).
+>
+> **Teleportation and side boards.** The floor is a teleportation surface for the rig's teleport
+> ray, and the sample and robot consoles share the design of the information board. See
+> [`TELEPORT_AND_SIDE_BOARDS.md`](TELEPORT_AND_SIDE_BOARDS.md).
 
 Contents
 
@@ -93,8 +97,10 @@ Other one-time project settings:
 * **Active Input Handling**: Edit > Project Settings > Player > Other Settings > Active Input
   Handling = *Input System Package (New)* (or *Both*). Unity asks to restart the editor the
   first time the Input System package is installed.
-* **Interaction Layers** (only if you use teleportation from the Starter Assets): Project
-  Settings > XR Interaction Toolkit > Interaction Layers, name layer 31 `Teleport`.
+* **Interaction Layers**: the floor's Teleportation Area and the rig's Teleport Interactor use
+  interaction layer 31. It works without a name; to see it as `Teleport` in the Inspector,
+  name layer 31 in Project Settings > XR Interaction Toolkit > Interaction Layers (or run
+  Project Validation > Fix All).
 
 All XR APIs used are XRI 3.x APIs: `UnityEngine.XR.Interaction.Toolkit.Interactables.XRSimpleInteractable`,
 `XRGrabInteractable`, `UnityEngine.XR.Interaction.Toolkit.XRInteractionManager`,
@@ -165,8 +171,11 @@ Things you may want to adjust on the rig:
 * **Tracking Origin Mode** (`XR Origin` component): `Floor` for a standing experience with a
   headset, `Device` plus a Camera Y Offset of about 1.6 m if the device does not report a
   floor height.
-* **Locomotion**: the rig includes teleport and snap turn. They are harmless for Module 2 but
-  can be disabled on the `Locomotion` child if the group's shared rig does not use them.
+* **Locomotion**: the rig includes teleport and snap turn on the right thumbstick and smooth
+  motion on the left one. The builder adds the `Teleportation Area` the teleport ray lands on
+  (the laboratory floor, interaction layer 31); see
+  [`TELEPORT_AND_SIDE_BOARDS.md`](TELEPORT_AND_SIDE_BOARDS.md). Locomotion can be disabled on
+  the `Locomotion` child if the group's shared rig does not use it.
 * **Shared rig**: if the team agrees on a common XR rig prefab, delete `XR Origin (XR Rig)`
   from the scene and drop the shared prefab in. The only requirements are: a camera, at
   least one interactor able to **select** (ray or near-far), an `XR Interaction Manager`

@@ -278,6 +278,7 @@ namespace VRScienceLab.Module2.EditorTools
             Heating,
             Thermometer,
             Cabinet,
+            Robot,
         }
 
         /// <summary>
@@ -285,7 +286,8 @@ namespace VRScienceLab.Module2.EditorTools
         /// (the colour of the surface it is placed on), drawn in <paramref name="ink"/> with details
         /// in <paramref name="accent"/>. 128 x 128 px, shown at about 60 mm on the board.
         /// </summary>
-        public static Texture2D BoardIcon(BoardIconKind kind, Color background, Color tile, Color ink, Color accent)
+        /// <param name="variant">Suffix of the texture name, for a second colour scheme of the same pictogram (the texture file is named after the kind and the variant).</param>
+        public static Texture2D BoardIcon(BoardIconKind kind, Color background, Color tile, Color ink, Color accent, string variant = "")
         {
             const int size = 128;
             var canvas = new Canvas(size, size, background);
@@ -396,7 +398,22 @@ namespace VRScienceLab.Module2.EditorTools
                     break;
             }
 
-            return Save("Board_Icon_" + kind, canvas, false);
+            if (kind == BoardIconKind.Robot)
+            {
+                // Robot head: antenna, head with two eyes, neck.
+                canvas.Line(new Vector2(64f, 88f), new Vector2(64f, 102f), 2.8f, ink);
+                canvas.Disc(new Vector2(64f, 104f), 6f, accent);
+                canvas.RoundedRect(30, 42, 68, 46, 12, ink);
+                canvas.FillRect(22, 56, 8, 18, ink);
+                canvas.FillRect(98, 56, 8, 18, ink);
+                canvas.Disc(new Vector2(50f, 66f), 7f, tile);
+                canvas.Disc(new Vector2(78f, 66f), 7f, tile);
+                canvas.Disc(new Vector2(50f, 66f), 3.5f, accent);
+                canvas.Disc(new Vector2(78f, 66f), 3.5f, accent);
+                canvas.RoundedRect(48, 24, 32, 14, 5, ink);
+            }
+
+            return Save("Board_Icon_" + kind + variant, canvas, false);
         }
 
         private static Vector2 Polar(float radius, float degrees)

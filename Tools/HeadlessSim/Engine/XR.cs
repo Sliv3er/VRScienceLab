@@ -99,6 +99,26 @@ namespace UnityEngine.XR.Interaction.Toolkit
         public bool IsRegistered(IXRInteractable interactable) => true;
         public bool IsRegistered(IXRInteractor interactor) => true;
         public void RegisterInteractable(IXRInteractable interactable) { }
+
+        /// <summary>
+        /// Like XRI's collider map: the enabled interactable that lists the collider (explicitly, or
+        /// through its own and its children's colliders when its list is empty). A collider claimed
+        /// by two interactables stays with the first one.
+        /// </summary>
+        public bool TryGetInteractableForCollider(Collider interactableCollider, out IXRInteractable interactable)
+        {
+            interactable = null;
+            if (interactableCollider == null) return false;
+            foreach (XRBaseInteractable candidate in Simulation.FindAll<XRBaseInteractable>(false))
+            {
+                if (!candidate.isActiveAndEnabled) continue;
+                candidate.EnsureColliders();
+                if (!candidate.colliders.Contains(interactableCollider)) continue;
+                interactable = candidate;
+                return true;
+            }
+            return false;
+        }
         public void UnregisterInteractable(IXRInteractable interactable) { }
         public void RegisterInteractor(IXRInteractor interactor) { }
         public void UnregisterInteractor(IXRInteractor interactor) { }
@@ -298,15 +318,96 @@ namespace UnityEngine.XR.Interaction.Toolkit
 
         public class XRRayInteractor : XRBaseInputInteractor
         {
+            public enum LineType { StraightLine, ProjectileCurve, BezierCurve }
+
             public float maxRaycastDistance = 30f;
             public bool enableUIInteraction = true;
             public LayerMask raycastMask = -1;
             public QueryTriggerInteraction raycastTriggerInteraction = QueryTriggerInteraction.Ignore;
             public bool useForceGrab = true;
+            public LineType lineType = LineType.StraightLine;
+            public float velocity = 16f;
+            public float acceleration = 9.8f;
+            public bool hitClosestOnly;
+            [SerializeField] private Transform m_RayOriginTransform;
+            [NonSerialized] private RaycastHit currentHit;
+            [NonSerialized] private bool hasCurrentHit;
+
+            public Transform rayOriginTransform { get => m_RayOriginTransform != null ? m_RayOriginTransform : transform; set => m_RayOriginTransform = value; }
+
+            public bool TryGetCurrent3DRaycastHit(out RaycastHit raycastHit)
+            {
+                raycastHit = currentHit;
+                return hasCurrentHit && isActiveAndEnabled;
+            }
+
+            /// <summary>
+            /// Simulator: turns the ray origin so that the line (or the low arc of the projectile
+            /// curve) passes through <paramref name="target"/>, as a user aiming at that point does.
+            /// </summary>
+            public void SimAimAt(Vector3 target)
+            {
+                Transform origin = rayOriginTransform;
+                Vector3 to = target - origin.position;
+                var flat = new Vector3(to.x, 0f, to.z);
+                float distance = flat.magnitude;
+                if (lineType != LineType.ProjectileCurve || distance < 0.001f)
+                {
+                    if (to.sqrMagnitude > 1e-8f) origin.rotation = Quaternion.LookRotation(to.normalized, Vector3.up);
+                    return;
+                }
+
+                float v2 = velocity * velocity, g = acceleration, h = to.y;
+                float discriminant = v2 * v2 - g * (g * distance * distance + 2f * h * v2);
+                float tangent = discriminant >= 0f ? (v2 - Mathf.Sqrt(discriminant)) / (g * distance) : 1f; // out of range: 45 degrees
+                Vector3 direction = (flat / distance + Vector3.up * tangent).normalized;
+                origin.rotation = Quaternion.LookRotation(direction, Vector3.up);
+            }
+
+            /// <summary>Simulator: casts the line or the projectile curve; the first collider on it is the current hit.</summary>
+            public bool SimCast(out RaycastHit hit)
+            {
+                hit = new RaycastHit();
+                hasCurrentHit = false;
+                if (!isActiveAndEnabled) return false;
+
+                Transform origin = rayOriginTransform;
+                Vector3 position = origin.position, forward = origin.forward;
+                if (lineType != LineType.ProjectileCurve)
+                {
+                    hasCurrentHit = Physics.Raycast(position, forward, out hit, maxRaycastDistance, raycastMask.value, raycastTriggerInteraction);
+                }
+                else
+                {
+                    // Short straight segments along p(t) = p0 + v t + g t^2 / 2.
+                    Vector3 speed = forward * velocity, gravity = Vector3.down * acceleration;
+                    const float step = 0.01f;
+                    float travelled = 0f;
+                    Vector3 previous = position;
+                    for (float t = step; travelled < maxRaycastDistance && previous.y > -5f; t += step)
+                    {
+                        Vector3 next = position + speed * t + gravity * (0.5f * t * t);
+                        Vector3 segment = next - previous;
+                        float length = segment.magnitude;
+                        if (length > 1e-6f && Physics.Raycast(previous, segment / length, out hit, length, raycastMask.value, raycastTriggerInteraction))
+                        {
+                            hasCurrentHit = true;
+                            break;
+                        }
+
+                        travelled += length;
+                        previous = next;
+                    }
+                }
+
+                currentHit = hit;
+                return hasCurrentHit;
+            }
         }
 
         public class NearFarInteractor : XRBaseInputInteractor
         {
+            public enum Region { None, Near, Far }
             public bool enableNearCasting = true;
             public bool enableFarCasting = true;
             public bool enableUIInteraction = true;

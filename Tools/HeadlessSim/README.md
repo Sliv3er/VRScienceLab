@@ -21,7 +21,8 @@ check or failed test), 2 means a compile error.
 | `-SkipTests` | Do not run the PlayMode tests. |
 | `-SkipBuild` | Do not build and play the lab scene (tests that load it are skipped). |
 | `-Tests <text>` | Only test fixtures whose full name contains the text. |
-| `-StarterAssets` | Pretend the XRI "Starter Assets" rig and the XR simulator prefab are imported. |
+| `-StarterAssets` | Pretend the XRI "Starter Assets" rig and the XR simulator prefab are imported. The stand-in rig has the Teleport Interactors, the controller script that shows them and the Teleportation Provider, so the teleport gesture is exercised. |
+| `-UpdateInPlace` | After the build, also run `Update Open Scene (Teleport + Side Boards)` on the built scene (three times, once with a hand-made Teleportation Area). Play mode and the checks then run on the patched scene. |
 | `-NavMeshMap`, `-Mark <object>` | Print an ASCII map of the baked NavMesh; the children of the named object are lettered on it. |
 | `-NoSelfTest` | Skip the simulator's own self-tests. |
 | `-VerboseLog` | Also print plain `Debug.Log` messages. |

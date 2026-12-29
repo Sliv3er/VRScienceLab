@@ -11,6 +11,8 @@
 #   -SkipBuild        do not build / play the lab scene (tests that load it are then skipped)
 #   -Tests <text>     only fixtures whose full name contains <text>
 #   -StarterAssets    pretend the XRI "Starter Assets" rig and the XR simulator prefab are imported
+#   -UpdateInPlace    after the build, also run "Update Open Scene (Teleport + Side Boards)" on the
+#                     built scene; play mode and the project checks then run on the patched scene
 #   -NavMeshMap       print an ASCII map of the baked NavMesh; -Mark <object name> letters its children on the map
 #   -NoSelfTest       skip the simulator's own self-tests
 #   -VerboseLog       also print plain Debug.Log messages
@@ -21,6 +23,7 @@ param(
     [switch]$SkipBuild,
     [string]$Tests = "",
     [switch]$StarterAssets,
+    [switch]$UpdateInPlace,
     [switch]$NavMeshMap,
     [string]$Mark = "",
     [switch]$NoSelfTest,
@@ -87,6 +90,7 @@ $arguments = @()
 if ($SkipTests) { $arguments += "--skip-tests" }
 if ($SkipBuild) { $arguments += "--skip-build" }
 if ($StarterAssets) { $arguments += "--starter-assets" }
+if ($UpdateInPlace) { $arguments += "--update-in-place" }
 if ($VerboseLog) { $arguments += "--verbose" }
 if ($NoSelfTest) { $arguments += "--no-self-test" }
 if ($NavMeshMap) { $arguments += "--navmesh-map" }

@@ -48,6 +48,7 @@ internal static class Program
         {
             if (starterAssets) UnityEditor.EditorSim.RegisterStarterAssetsStandIn();
             bool built = BuildScene(failures);
+            if (built && args.Contains("--update-in-place")) built = UpdateInPlace(failures);
             PrintSceneSummary();
             if (args.Contains("--navmesh-map")) PrintNavMeshMap(ValueOf(args, "--mark"));
             if (built)
@@ -152,6 +153,73 @@ internal static class Program
             return false;
         }
         return completed;
+    }
+
+    // ------------------------------------------------------------------ 1b. Edit mode: patch the open scene in place
+    /// <summary>
+    /// Runs "Update Open Scene (Teleport + Side Boards)" on the scene that was just built, twice:
+    /// first on a scene where somebody added a Teleportation Area by hand with the component's
+    /// default settings, then on the plain scene. Everything after this (play mode, project
+    /// checks) runs on the patched scene, so the in-place path is held to the same checks as a build.
+    /// </summary>
+    private static bool UpdateInPlace(List<string> failures)
+    {
+        Console.WriteLine();
+        Console.WriteLine($"[1b] Edit mode: {BuilderType}.UpdateOpenScene() on the open scene");
+        LogCapture.Phase = "update";
+        int logStart = LogCapture.Entries.Count;
+        MethodInfo method = FindType(BuilderType)?.GetMethod("UpdateOpenScene", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+        if (method == null)
+        {
+            failures.Add("UpdateOpenScene not found in the compiled project.");
+            return false;
+        }
+
+        int objectsBefore = Simulation.AllSceneObjects(true).Count();
+        var problems = new List<string>();
+        try
+        {
+            // A surface added by hand on the floor, as "Add Component > Teleportation Area" leaves it
+            // when the interaction layer is not changed: Default layer, no provider.
+            GameObject floor = Simulation.AllSceneObjects(true).First(g => g.name == "Floor");
+            GameObject builderArea = Simulation.AllSceneObjects(true).First(g => g.name == "Teleportation Area");
+            UnityEngine.Object.DestroyImmediate(builderArea);
+            var manualObject = new GameObject("Hand-made Teleport Area");
+            var manual = manualObject.AddComponent<UnityEngine.XR.Interaction.Toolkit.Locomotion.Teleportation.TeleportationArea>();
+            manual.colliders.Add(floor.GetComponent<Collider>());
+
+            method.Invoke(null, null);
+
+            var areas = Simulation.FindAll<UnityEngine.XR.Interaction.Toolkit.Locomotion.Teleportation.BaseTeleportationInteractable>(true);
+            if (areas.Count != 1 || areas[0] != manual) problems.Add("a hand-made teleportation surface on the floor must be kept and not duplicated");
+            if ((manual.interactionLayers.value & (1 << 31)) == 0) problems.Add("the hand-made surface was not moved to interaction layer 31");
+            if ((manual.interactionLayers.value & 1) == 0) problems.Add("the hand-made surface lost its original interaction layer");
+            bool rigHasProvider = Simulation.FindAll<UnityEngine.XR.Interaction.Toolkit.Locomotion.Teleportation.TeleportationProvider>(true).Count > 0;
+            if (rigHasProvider && manual.teleportationProvider == null) problems.Add("the hand-made surface was not wired to the rig's Teleportation Provider");
+            Console.WriteLine($"    hand-made surface: kept, interaction layers 0x{(uint)manual.interactionLayers.value:X8}, provider {(manual.teleportationProvider != null ? "wired" : "none")}");
+
+            // Back to the plain scene, and update again.
+            UnityEngine.Object.DestroyImmediate(manualObject);
+            method.Invoke(null, null);
+            method.Invoke(null, null);
+        }
+        catch (TargetInvocationException exception)
+        {
+            Exception inner = exception.InnerException ?? exception;
+            failures.Add($"UpdateOpenScene threw {inner.GetType().Name}: {inner.Message}");
+            Console.WriteLine($"    EXCEPTION {inner.GetType().Name}: {inner.Message}");
+            Console.WriteLine(Indent(inner.StackTrace, "      "));
+            return false;
+        }
+
+        int objectsAfter = Simulation.AllSceneObjects(true).Count();
+        if (objectsAfter != objectsBefore) problems.Add($"the scene has {objectsAfter} GameObjects after the update, {objectsBefore} after a build");
+        foreach (string problem in problems) { failures.Add("Update in place: " + problem); Console.WriteLine("    FAIL  " + problem); }
+
+        int errors = LogCapture.Count(LogKind.Error, logStart) + LogCapture.Count(LogKind.Exception, logStart);
+        Console.WriteLine($"    update ran 3 times: {errors} error(s), {LogCapture.Count(LogKind.Warning, logStart)} warning(s); {objectsAfter} GameObjects (build: {objectsBefore})");
+        foreach (LogEntry entry in LogCapture.Since(logStart, LogKind.Error, LogKind.Exception)) failures.Add("Update " + entry.Kind + ": " + FirstLine(entry.Message));
+        return problems.Count == 0 && errors == 0;
     }
 
     // ------------------------------------------------------------------ 2. Summary of the built scene

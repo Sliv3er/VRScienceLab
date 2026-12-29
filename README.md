@@ -14,6 +14,8 @@ assistant robot on a NavMesh, a scientist avatar for the VR user and three world
   [`Assets/Module2_Equipment/Documentation/TECHNICAL_VALIDATION.md`](Assets/Module2_Equipment/Documentation/TECHNICAL_VALIDATION.md)
 * Laboratory information board:
   [`Assets/Module2_Equipment/Documentation/INFORMATION_BOARD.md`](Assets/Module2_Equipment/Documentation/INFORMATION_BOARD.md)
+* Teleportation and the two side boards:
+  [`Assets/Module2_Equipment/Documentation/TELEPORT_AND_SIDE_BOARDS.md`](Assets/Module2_Equipment/Documentation/TELEPORT_AND_SIDE_BOARDS.md)
 * Heating station, storage cabinet, robot control screen:
   [`Assets/Module2_Equipment/Documentation/STATION_CABINET_ROBOT.md`](Assets/Module2_Equipment/Documentation/STATION_CABINET_ROBOT.md)
 * Instruments in depth: [`Assets/Module2_Equipment/Documentation/README.md`](Assets/Module2_Equipment/Documentation/README.md)
@@ -58,8 +60,13 @@ git clone https://github.com/Sliv3er/VRScienceLab.git
    "Project setup looks complete".
 2. Menu bar: **VR Science Lab > Module 2 > Build Lab Scene**. This generates the materials,
    meshes, textures, prefabs, the NavMesh and `Scenes/Module2_Lab.unity`, and opens the scene.
+   If you already have the scene and edited it by hand, use **VR Science Lab > Module 2 >
+   Update Open Scene (Teleport + Side Boards)** instead: it patches the open scene and keeps
+   everything else.
 3. Press **Play**. Without a headset the XR simulator is loaded automatically: mouse looks,
    WASD moves, the on-screen panel shows the controller keys. Press **Enter** to begin.
+   Teleport: push the right thumbstick forward, aim at the floor, release (simulator: hold **I**,
+   aim, release).
 4. Window > General > **Test Runner** > PlayMode > *Run All* to execute the automated tests.
 
 Keyboard shortcuts without a controller: F1/F2 scale power/tare, F3/F4/F5 heater on/off/reset,
@@ -83,6 +90,7 @@ headset (Quest Link / SteamVR) and press Play. Full details are in the Module 2 
 | Builder warns "Starter Assets sample not found" and the rig has no controllers | Run *Set Up Project* (step 3.4), then Build Lab Scene again |
 | Nothing happens in Play mode with keyboard/mouse | Run *Set Up Project*, rebuild the scene; `Lab Systems/XR Simulator Loader` must reference the simulator prefab |
 | After pulling an update the scene looks unchanged | The scene, prefabs and NavMesh are generated, not stored in Git: run Build Lab Scene again |
+| The teleport ray appears but never turns valid | The scene has no teleportation surface. Run *Update Open Scene (Teleport + Side Boards)*, or Build Lab Scene. The Console then reports what the rig provides |
 | A screen button does nothing | Read the line under the robot buttons: it shows the command the screen received and the robot's answer. No text change means the click did not reach the screen (rebuild the scene: every screen needs a Graphic Raycaster and a Tracked Device Graphic Raycaster) |
 | The robot does not move ("not on a NavMesh") | VR Science Lab > Module 2 > Bake NavMesh, save the scene. If the baked data is missing the scene builds the NavMesh at start |
 | Keys F1–F10 do nothing | Edit > Project Settings > Player > Active Input Handling must be *Input System Package (New)* or *Both* |
